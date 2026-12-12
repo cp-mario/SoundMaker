@@ -27,7 +27,7 @@ jobs:
         uses: Swatinem/rust-cache@v2
 
       - name: Install Trunk
-        uses: trunk-rs/trunk-action@v0.3.1
+        run: cargo install trunk --locked
 
       - name: Build the web version
         run: trunk build --release
