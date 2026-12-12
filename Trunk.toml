@@ -1,0 +1,7 @@
+[build]
+target = "index.html"
+
+# Sirve en 127.0.0.1 (nunca 0.0.0.0 en esta máquina).
+[serve]
+address = "127.0.0.1"
+port = 8080

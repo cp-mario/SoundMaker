@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="icon" type="image/png" sizes="256x256" href="icon.png" />
+    <link rel="shortcut icon" type="image/png" href="icon.png" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <title>Sound Maker</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #14151c; overflow: hidden; }
+      /* Ocupa toda la pantalla, sin centrar en un cuadro pequeño. */
+      #the_canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+      #cargando {
+        position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+        color: #c8cce0; font-family: system-ui, sans-serif; font-size: 15px; flex-direction: column;
+        gap: 8px; text-align: center; padding: 24px;
+      }
+      #cargando small { color: #7d8299; max-width: 460px; }
+    </style>
+    <link data-trunk rel="copy-file" href="icon.png" />
+    <link data-trunk rel="copy-file" href="favicon.svg" />
+    <!-- Trunk: compila Rust a WASM y enlaza el JS generado. -->
+    <link data-trunk rel="rust" href="Cargo.toml" data-bin="sound-maker" data-wasm-opt="z" />
+  </head>
+  <body>
+    <div id="cargando">
+      <div>Loading Sound Maker…</div>
+      <small id="cargando_nota">The first load builds the audio in your browser (it may take a few seconds).</small>
+    </div>
+    <canvas id="the_canvas"></canvas>
+    <script>
+      // La app quita este aviso cuando ya pinta (main.rs). Estos son los
+      // casos de fallo: si tarda demasiado o si el script no arranca.
+      (function () {
+        var note = document.getElementById('cargando_nota');
+        function noteText(text) { if (note) note.textContent = text; }
+        function hide() {
+          var el = document.getElementById('cargando');
+          if (el) el.remove();
+        }
+        function started() {
+          var c = document.getElementById('the_canvas');
+          // El canvas nace de 300x150: cualquier otro tamaño ya es la app.
+          return c && (c.width !== 300 || c.height !== 150);
+        }
+        var waited = 0;
+        var timer = setInterval(function () {
+          if (started()) { hide(); clearInterval(timer); return; }
+          waited += 500;
+          if (waited >= 20000) {
+            clearInterval(timer);
+            noteText('The app did not start. Check that WebAssembly is enabled and try another browser.');
+          }
+        }, 500);
+        window.addEventListener('error', function (e) {
+          if (e && e.message) noteText('Error: ' + e.message);
+        });
+      })();
+    </script>
+  </body>
+</html>

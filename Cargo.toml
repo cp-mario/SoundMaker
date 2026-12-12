@@ -1,0 +1,45 @@
+[package]
+name = "sound-maker"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Generador de efectos de sonido estilo BFXR. Rust + egui, escritorio y WASM."
+authors = ["SoundMaker contributors"]
+
+[lib]
+name = "sound_maker"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "sound-maker"
+path = "src/main.rs"
+
+[features]
+default = []
+desktop = []
+wasm = []
+
+[dependencies]
+eframe = { version = "0.32", features = ["default"] }
+egui = "0.32"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+cpal = "0.15"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = [
+    "AudioContext", "BaseAudioContext", "AudioContextState", "GainNode", "AudioParam", "AudioBuffer", "AudioBufferSourceNode", "AudioNode", "AudioDestinationNode",
+    "Window", "Document", "Url", "HtmlAnchorElement", "Element", "Node", "console",
+] }
+js-sys = "0.3"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 1

@@ -1,0 +1,28 @@
+# Rust
+/target/
+**/*.rs.bk
+*.pdb
+
+# Trunk / WASM output
+/dist/
+
+# Local tooling (capturas de la ventana)
+shot4.ps1
+/app_pw*.png
+
+# Freebuff (workspace local)
+/.freebuff/
+
+# Entorno y sistema
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
