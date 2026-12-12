@@ -1,12 +1,11 @@
-//! Reproducción multiplataforma.
-//! - Escritorio: `cpal` (WASAPI en Windows). Se acepta cualquier formato de
-//!   salida (convertimos cada muestra), porque al pedir siempre f32 el
-//!   dispositivo lo rechazaba en silencio cuando usaba otro formato.
-//! - WASM: Web Audio. `start(when, offset)` permite empezar a mitad del
-//!   sonido: eso hace posible mover la barra de progreso (seek).
+//! Platform audio.
+//! - Desktop: `cpal` (WASAPI on Windows). Accept any output format and
+//!   convert each sample; requesting f32 only made the device reject it.
+//! - WASM: Web Audio. `start(when, offset)` allows starting mid-sound,
+//!   which makes seek (the playhead) possible.
 
-/// Remuestrea `src` (estéreo entrelazado a `src_sr`) hasta `dst_sr` y lo
-/// pasa al número de canales de salida. Lineal, sin dependencias.
+/// Linear resample of interleaved stereo `src` (at `src_sr`) to `dst_sr`
+/// and to `dst_ch` output channels. No dependencies.
 #[cfg(not(target_arch = "wasm32"))]
 fn resample_to(samples: &[f32], dst_sr: f32, dst_ch: usize) -> Vec<f32> {
     let src_sr = crate::engine::SAMPLE_RATE as f32;
@@ -107,7 +106,7 @@ impl Player {
         let offset_sec = offset_sec.clamp(0.0, self.duration.max(0.0));
         self.offset_sec = offset_sec;
 
-        // A partir del punto pedido: trozo estéreo que queda por sonar.
+        // From the requested point: the stereo tail still to play.
         let start_frame = (offset_sec * src_sr) as usize;
         let tail: Vec<f32> = if start_frame * 2 < samples.len() {
             samples[start_frame * 2..].to_vec()
@@ -116,8 +115,8 @@ impl Player {
         };
         let data = resample_to(&tail, sr, channels);
 
-        // Estado compartido con el hilo de audio. La tercera posición es la
-        // muestra (del buffer ya remuestreado) siguiente a escribir.
+        // State shared with the audio thread. Third value = next sample
+        // index to write (in the resampled buffer).
         let state = std::sync::Arc::new(std::sync::Mutex::new((data, 0usize, channels)));
         let st = state.clone();
         let err_slot = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
@@ -180,7 +179,7 @@ impl Player {
         self.play_at(samples, 0.0)
     }
 
-    /// Segundos sonados desde el inicio de la reproducción actual.
+    /// Seconds played since the current playback started.
     pub fn position(&self) -> f32 {
         if self.stream.is_none() {
             return self.offset_sec;
@@ -198,7 +197,7 @@ impl Player {
         self.position() < self.duration
     }
 
-    /// Último error recibido del hilo de audio (vacío si no hay ninguno).
+    /// Last error from the audio thread (empty if none).
     pub fn last_error(&mut self) -> &str {
         if let Some(slot) = &self.err_slot {
             if let Ok(s) = slot.lock() {
@@ -249,7 +248,7 @@ impl Player {
         Self::default()
     }
 
-    /// Creación/reanudación durante el gesto (clic/tecla) del usuario.
+    /// Create/resume during a user gesture (click/key), required by browsers.
     fn ensure_ctx(&mut self) -> Option<web_sys::AudioContext> {
         if let Some(c) = &self.ctx {
             if c.state() == web_sys::AudioContextState::Suspended {
@@ -284,33 +283,32 @@ impl Player {
         let buffer = ctx
             .create_buffer(2, frames as u32, sr)
             .map_err(|_| "invalid buffer".to_string())?;
-        // copyToChannel escribe de verdad en el buffer. (getChannelData en
-        // web-sys devuelve una copia: escribir ahí no cambiaba nada y el
-        // sonido quedaba a cero.)
+        // copyToChannel really writes into the buffer. (getChannelData in
+        // web-sys returns a copy: writing there did nothing, sound stayed 0.)
         for ch in 0..2usize {
             let mono: Vec<f32> = (0..frames).map(|i| samples[i * 2 + ch]).collect();
             buffer
                 .copy_to_channel(&mono, ch as i32)
                 .map_err(|_| "invalid channel".to_string())?;
         }
-        let source = ctx.create_buffer_source().map_err(|_| "sin fuente".to_string())?;
+        let source = ctx.create_buffer_source().map_err(|_| "no source".to_string())?;
         source.set_buffer(Some(&buffer));
-        let gain = ctx.create_gain().map_err(|_| "sin ganancia".to_string())?;
+        let gain = ctx.create_gain().map_err(|_| "no gain".to_string())?;
         gain.gain().set_value(1.0_f32);
         source
             .connect_with_audio_node(&gain)
             .map_err(|_| "no connection".to_string())?;
         gain.connect_with_audio_node(&ctx.destination())
-            .map_err(|_| "sin salida".to_string())?;
+            .map_err(|_| "no output".to_string())?;
 
         if ctx.state() == web_sys::AudioContextState::Suspended {
             let _ = ctx.resume();
         }
-        // Empieza a sonar en `offset_sec`, no siempre por el principio.
+        // Start at `offset_sec`, not always at the beginning.
         let when = ctx.current_time();
         source
             .start_with_when_and_grain_offset(when, offset_sec as f64)
-            .map_err(|_| "no se pudo reproducir".to_string())?;
+            .map_err(|_| "could not play".to_string())?;
         self.started_at = when;
         self.current = Some(source);
         self.gain = Some(gain);
@@ -348,7 +346,7 @@ impl Player {
 
     pub fn stop(&mut self) {
         if let Some(s) = self.current.take() {
-            // web-sys 0.3.107 marca stop() y stop_with_when() como obsoletos.
+            // web-sys 0.3.107 marks stop() and stop_with_when() deprecated.
             #[allow(deprecated)]
             let _ = s.stop();
             let _ = s.disconnect();

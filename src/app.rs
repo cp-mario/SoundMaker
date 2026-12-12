@@ -5,7 +5,7 @@ use crate::sound::{slider_lock, wave_combo, Locks, Preset, SoundSettings, TEMP_L
 use eframe::egui::{self, Color32, Context, FontId, RichText, Stroke};
 use egui::CornerRadius;
 
-// Paleta oscura estilo app nativa.
+// Dark palette, native-app style.
 pub const BG: Color32 = Color32::from_rgb(22, 24, 31);
 pub const PANEL: Color32 = Color32::from_rgb(32, 35, 46);
 pub const PANEL2: Color32 = Color32::from_rgb(40, 44, 57);
@@ -18,10 +18,9 @@ pub const GREEN: Color32 = Color32::from_rgb(110, 231, 160);
 pub const RED: Color32 = Color32::from_rgb(255, 120, 120);
 
 pub const BTN_H: f32 = 38.0;
-/// Alto de los controles de la barra superior: más bajo que BTN_H.
 pub const TOP_H: f32 = 32.0;
 
-/// Mensajes cortos de estado (copiar, cargar, guardar o error) para la barra superior.
+/// Short status message for the top bar (copy, load, save, error).
 #[derive(Default)]
 struct Status {
     text: String,
@@ -29,7 +28,6 @@ struct Status {
 }
 
 
-/// Una configuración del historial de la sesión.
 #[derive(Clone)]
 struct HistEntry {
     label: String,
@@ -82,7 +80,7 @@ enum HistAction {
     Clear,
 }
 
-/// Etiqueta legible para un nombre de archivo: minúsculas, guiones.
+/// File-safe label: lowercase, hyphen-separated, no punctuation.
 fn file_stem(label: &str) -> String {
     let mut words: Vec<String> = Vec::new();
     let mut cur = String::new();
@@ -138,14 +136,14 @@ pub fn apply_dark_style(ctx: &Context) {
     style.spacing.button_padding = egui::vec2(14.0, 7.0);
     style.spacing.window_margin = egui::Margin::same(14);
     style.spacing.menu_margin = egui::Margin::same(10);
-    // La barra de desplazamiento ocupa su espacio: no tapa las tarjetas.
+    // The scrollbar takes its own space instead of covering the cards.
     style.spacing.scroll.floating = false;
     style.spacing.scroll.bar_width = 10.0;
     style.text_styles.insert(egui::TextStyle::Heading, FontId::proportional(21.0));
     style.text_styles.insert(egui::TextStyle::Body, FontId::proportional(16.0));
     style.text_styles.insert(egui::TextStyle::Button, FontId::proportional(15.0));
     style.text_styles.insert(egui::TextStyle::Small, FontId::proportional(13.0));
-    // Igual tamaño con el ratón encima que sin él: nada se expande al pasar el cursor.
+    // No growth on hover/active: controls never change size under the cursor.
     style.visuals.widgets.hovered.expansion = 0.0;
     style.visuals.widgets.active.expansion = 0.0;
     style.visuals.widgets.inactive.expansion = 0.0;
@@ -178,7 +176,7 @@ fn small_btn(ui: &mut egui::Ui, text: &str, tip: &str) -> bool {
     ui.add(btn).on_hover_text(tip).clicked()
 }
 
-/// Botón cuadrado de icono (Info). Sin texto: solo el símbolo.
+/// Square icon-only button.
 fn icon_btn(ui: &mut egui::Ui, text: &str, active: bool, tip: &str) -> bool {
     let btn = egui::Button::new(
         RichText::new(text)
@@ -194,9 +192,9 @@ fn icon_btn(ui: &mut egui::Ui, text: &str, active: bool, tip: &str) -> bool {
 
 pub struct SoundApp {
     settings: SoundSettings,
-    // Copia del sonido inicial (preset elegido, código cargado o aleatorio
-    // total). «Aleatorio en preset» siempre parte de aquí, nunca del
-    // resultado anterior, para que las variaciones no se acumulen.
+    // Copy of the starting sound (chosen preset, loaded code or full
+    // random). "Random in preset" always starts here, never from the
+    // previous result, so variations do not drift away from the preset.
     base_settings: SoundSettings,
     locks: Locks,
     presets: Vec<Preset>,
@@ -205,7 +203,7 @@ pub struct SoundApp {
     preview_mono: Vec<f32>,
     preview_stereo: Vec<f32>,
     import_text: String,
-    /// Texto leído de un archivo en web; se carga al inicio del siguiente frame.
+    /// Text read from a file on web; loaded at the start of the next frame.
     pending_file_text: Option<String>,
     rng: Rng,
     pending_preset: Option<usize>,
@@ -214,13 +212,13 @@ pub struct SoundApp {
     show_info: bool,
     status: Status,
     last_audio_error: String,
-    // Tamaño de la ventana en el último frame y frames extra para recolocar
-    // los paneles: al redimensionar, egui no repinta solo y el contenido
-    // quedaba cortado hasta mover el ratón.
+    // Last frame's window size + extra frames to re-place the panels:
+    // after a resize egui does not repaint on its own and content stayed
+    // clipped until the mouse moved.
     last_screen: egui::Vec2,
     settle_frames: u8,
-    // Historial para deshacer/rehacer y el panel de últimas configuraciones.
-    // Los candados no se guardan: la sesión empieza siempre sin ninguno.
+    // Undo/redo history and the recent-configurations panel.
+    // Locks are never saved: every session starts with none locked.
     undo_stack: Vec<SoundSettings>,
     redo_stack: Vec<SoundSettings>,
     history: Vec<HistEntry>,
@@ -228,12 +226,14 @@ pub struct SoundApp {
     favorites_only: bool,
     preset_search: String,
     preset_search_focused: bool,
+    preset_picker_open: bool,
+    preset_search_frame: u64,
     import_focused: bool,
     show_history: bool,
     export_format: ExportFormat,
     slider_active: bool,
-    // Preset temporal de la sesión («Use as preset»): visible en la lista,
-    // base de laser variaciones, y no se guarda al salir.
+    // Session-only temporary preset ("Use as preset"): listed and used
+    // as the base for variations, never saved on exit.
     temp_preset: Option<SoundSettings>,
     base_label: Option<String>,
 }
@@ -266,10 +266,12 @@ impl SoundApp {
             undo_stack: Vec::new(),
             redo_stack: Vec::new(),
             history: Vec::new(),
-            favorites: Vec::new(),
+            favorites: crate::wav::load_favorites(),
             favorites_only: false,
             preset_search: String::new(),
             preset_search_focused: false,
+            preset_picker_open: false,
+            preset_search_frame: 0,
             import_focused: false,
             show_history: false,
             export_format: ExportFormat::default(),
@@ -290,7 +292,7 @@ impl SoundApp {
     }
 
     fn regenerate_preview(&mut self) {
-        // Un sonido nuevo no se puede seguir reproduciendo con el buffer viejo.
+        // A new sound cannot keep playing from the old buffer.
         if self.playing {
             self.stop();
         }
@@ -386,8 +388,8 @@ impl SoundApp {
         }
     }
 
-    /// Al editar un parámetro, el nombre del preset deja de ser el original
-    /// (vuelve si el sonido regresa a la base con deshacer).
+    /// Editing a parameter clears the preset name (undo back to the base
+    /// brings it back).
     fn mark_edited(&mut self) {
         if self.settings == self.base_settings {
             self.selected_preset = self.base_label.clone();
@@ -441,8 +443,8 @@ impl SoundApp {
         format!("{}.{ext}", file_stem(&base))
     }
 
-    /// Guarda bytes: en escritorio pregunta la ruta con el diálogo del
-    /// sistema (nunca sobrescribe en silencio); en web descarga el archivo.
+    /// Save bytes: on desktop ask for a path with the system dialog
+    /// (never overwrite silently); on web download the file.
     fn save_bytes(&mut self, bytes: &[u8], filename: &str, ext: &str, mime: &str, kind: &str) {
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -491,8 +493,8 @@ impl SoundApp {
         self.save_bytes(code.as_bytes(), &name, "skc", "text/plain", "Sound Maker preset");
     }
 
-    /// En escritorio importa el contenido de un .skc (texto plano con el
-    /// código). En web, el campo «Paste a code...» acepta el mismo texto.
+    /// Desktop: import a .skc file (plain text holding the code).
+    /// On web the same text is accepted by the "Paste a code..." field.
     #[cfg(not(target_arch = "wasm32"))]
     fn import_skc_file(&mut self) {
         let Some(path) = rfd::FileDialog::new()
@@ -523,15 +525,17 @@ impl SoundApp {
         if let Some(pos) = self.favorites.iter().position(|f| f == name) {
             self.favorites.remove(pos);
             self.say("Favourite removed.");
+            crate::wav::save_favorites(&self.favorites);
         } else {
             self.favorites.push(name.to_string());
             self.say("Favourite added.");
+            crate::wav::save_favorites(&self.favorites);
         }
     }
 
-    /// Guarda el sonido actual como preset temporal de la sesión: aparece
-    /// en la lista y «Random in preset» varía desde él, como los demás.
-    /// No se guarda al salir de la app.
+    /// Store the current sound as the session's temporary preset: it
+    /// appears in the list and "Random in preset" varies from it.
+    /// Not saved when the app exits.
     fn use_as_temp_preset(&mut self) {
         self.push_undo_snapshot(self.settings);
         self.temp_preset = Some(self.settings);
@@ -562,10 +566,10 @@ impl SoundApp {
             .as_deref()
             .map(|n| self.label_of(n))
             .unwrap_or_else(|| "Custom sound".to_string());
-        // Siempre desde el sonido inicial guardado, no desde el resultado
-        // anterior: así las variaciones no se alejan poco a poco del preset.
+        // Always from the saved starting sound, not the previous result:
+        // variations must not drift away from the preset little by little.
         let mut start = self.base_settings;
-        // Los parámetros bloqueados conservan su valor actual (no el inicial).
+        // Locked parameters keep their current value (not the initial one).
         start.keep_locked(&self.settings, &self.locks);
         self.settings = start;
         let seed = self.rng.next_u64();
@@ -685,7 +689,7 @@ impl SoundApp {
         if env_pts.len() > 1 {
             painter.add(egui::Shape::line(env_pts, Stroke::new(1.8_f32, GREEN)));
         }
-        // Indicador de progreso: solo se ve mientras el sonido suena.
+        // Progress indicator: only visible while the sound plays.
         if self.playing {
             let dur = total.max(0.001);
             let frac = (self.playhead / dur).clamp(0.0, 1.0);
@@ -697,7 +701,7 @@ impl SoundApp {
                 [egui::pos2(head_x, head_top + tri_h), egui::pos2(head_x, head_bot)],
                 Stroke::new(2.0_f32, Color32::WHITE),
             );
-            // Triángulo con la punta hacia abajo, en la cabeza de la línea.
+            // Downward triangle on top of the playhead line.
             painter.add(egui::Shape::convex_polygon(
                 vec![
                     egui::pos2(head_x - 6.0, head_top),
@@ -717,11 +721,10 @@ impl SoundApp {
         );
     }
 
-    fn draw_preset_picker(&mut self, ui: &mut egui::Ui) {
+    fn draw_preset_picker(&mut self, ui: &mut egui::Ui, ctx: &Context, btn_w: f32) {
         ui.horizontal(|ui| {
             if small_btn(ui, "\u{25c0}", "Previous preset") { self.step_preset(-1); }
             let selected = self.selected_preset.clone().unwrap_or_default();
-            let list = self.preset_list();
             let mut label = if selected.is_empty() {
                 self.current_label_text()
             } else {
@@ -730,36 +733,92 @@ impl SoundApp {
             if !selected.is_empty() && self.settings != self.base_settings {
                 label.push_str(" *");
             }
+            let btn = egui::Button::new(RichText::new(label).size(15.0))
+                .fill(PANEL2)
+                .min_size(egui::vec2(btn_w.max(56.0), TOP_H))
+                .corner_radius(CornerRadius::same(4));
+            let btn_resp = ui.add(btn).on_hover_text("Choose a preset");
+
+            // Own Popup panel: clicking inside does not close it.
+            let popup_id = egui::Id::new("preset_picker_popup");
+            let open = self.preset_picker_open;
+            let frame_now = ctx.cumulative_frame_nr();
+            if btn_resp.clicked() {
+                self.preset_picker_open = !self.preset_picker_open;
+                if self.preset_picker_open {
+                    self.preset_search_frame = frame_now;
+                }
+            }
+            if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+                self.preset_picker_open = false;
+            }
+
             let mut action: Option<PresetAction> = None;
-            egui::ComboBox::from_id_salt("preset_combo")
-                .width(220.0)
-                .height(360.0)
-                .selected_text(RichText::new(label).size(15.0))
-                .show_ui(ui, |ui| {
-                    ui.set_width(300.0);
-                    let search_resp = ui.add(
-                        egui::TextEdit::singleline(&mut self.preset_search)
-                            .hint_text("Search presets...")
-                            .desired_width(f32::INFINITY),
-                    );
-                    if search_resp.gained_focus() {
-                        self.preset_search_focused = true;
-                    }
-                    if search_resp.lost_focus() {
-                        self.preset_search_focused = false;
-                    }
-                    let fav_label = if self.favorites_only { "★ Favourites only" } else { "☆ All presets" };
-                    if ghost_btn(ui, fav_label) {
-                        self.favorites_only = !self.favorites_only;
-                    }
-                    let q = self.preset_search.trim().to_lowercase();
-                    let favs = self.favorites.clone();
-                    let mut clicked: Option<usize> = None;
-                    let mut fav_click: Option<String> = None;
-                    egui::ScrollArea::vertical()
-                        .id_salt("preset_combo_scroll")
-                        .max_height(300.0)
-                        .show(ui, |ui| {
+            let mut close_after = false;
+            if open && self.preset_picker_open {
+                let list = self.preset_list();
+                let favs = self.favorites.clone();
+                let q = self.preset_search.trim().to_lowercase();
+                let mut clicked: Option<usize> = None;
+                let mut fav_click: Option<String> = None;
+                let pop_w = (ctx.screen_rect().width() - 24.0).clamp(200.0, 300.0);
+                egui::Popup::from_response(&btn_resp)
+                    .id(popup_id)
+                    .kind(egui::PopupKind::Popup)
+                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                    .open_bool(&mut self.preset_picker_open)
+                    .width(pop_w)
+                    .align(egui::RectAlign::BOTTOM_START)
+                    .align_alternatives(&[egui::RectAlign::TOP_START])
+                    .gap(2.0)
+                    .show(|ui| {
+                        ui.set_min_width(pop_w);
+                        ui.set_max_width(pop_w);
+                        let focus_now = self.preset_search_frame == frame_now;
+                        let search_resp = ui.add(
+                            egui::TextEdit::singleline(&mut self.preset_search)
+                                .hint_text("Search presets...")
+                                .desired_width(f32::INFINITY),
+                        );
+                        if focus_now {
+                            search_resp.request_focus();
+                            self.preset_search_frame = u64::MAX;
+                        }
+                        if search_resp.gained_focus() {
+                            self.preset_search_focused = true;
+                        }
+                        if search_resp.lost_focus() {
+                            self.preset_search_focused = false;
+                        }
+                        ui.add_space(4.0);
+                        let fav_label = if self.favorites_only {
+                            "Favourites only"
+                        } else {
+                            "All presets"
+                        };
+                        if ghost_btn(ui, fav_label) {
+                            self.favorites_only = !self.favorites_only;
+                        }
+                        ui.add_space(2.0);
+                        ui.separator();
+                        let row_count = list
+                            .iter()
+                            .filter(|(name, lab, _st)| {
+                                !(self.favorites_only && !favs.contains(name))
+                                    && (q.is_empty()
+                                        || lab.to_lowercase().contains(&q)
+                                        || name.to_lowercase().contains(&q))
+                            })
+                            .count();
+                        if row_count == 0 {
+                            ui.label("No presets match your search.");
+                        }
+                        let scroll_area = egui::ScrollArea::vertical()
+                            .id_salt("preset_picker_scroll")
+                            .auto_shrink([false, false])
+                            .max_height(300.0);
+                        scroll_area.show(ui, |ui| {
+                            ui.set_min_width(300.0);
                             for (i, (name, lab, _st)) in list.iter().enumerate() {
                                 if self.favorites_only && !favs.contains(name) {
                                     continue;
@@ -772,7 +831,9 @@ impl SoundApp {
                                 }
                                 let is_fav = favs.contains(name);
                                 let is_sel = selected == *name;
+                                // Each row spans the full panel width.
                                 ui.horizontal(|ui| {
+                                    ui.set_min_width(ui.available_width());
                                     let star = if is_fav { "\u{2605}" } else { "\u{2606}" };
                                     let sc = if is_fav {
                                         Color32::from_rgb(255, 190, 60)
@@ -791,19 +852,36 @@ impl SoundApp {
                                     } else {
                                         lab.clone()
                                     };
-                                    if ui.selectable_label(is_sel, lbl).clicked() {
+                                    // Full-width button: the row is clickable edge to edge.
+                                    let row_w = ui.available_width().max(0.0);
+                                    let fill = if is_sel { ACCENT } else { PANEL2 };
+                                    let lbl_btn = egui::Button::new(RichText::new(lbl).size(14.0))
+                                        .fill(fill)
+                                        .min_size(egui::vec2(row_w, 26.0))
+                                        .corner_radius(CornerRadius::same(4));
+                                    if ui.add_sized([row_w, 26.0], lbl_btn).clicked() {
                                         clicked = Some(i);
+                                        close_after = true;
                                     }
                                 });
                             }
                         });
-                    if let Some(n) = fav_click {
-                        action = Some(PresetAction::ToggleFav(n));
-                    }
-                    if let Some(i) = clicked {
-                        action = Some(PresetAction::Select(i));
-                    }
-                });
+                        if close_after {
+                            // Do not touch preset_picker_open here: open_bool has it borrowed.
+                            // The Popup closes below, outside show().
+                        }
+                    });
+                if let Some(n) = fav_click {
+                    action = Some(PresetAction::ToggleFav(n));
+                }
+                if let Some(i) = clicked {
+                    action = Some(PresetAction::Select(i));
+                }
+            }
+
+            if close_after {
+                self.preset_picker_open = false;
+            }
             if let Some(a) = action {
                 match a {
                     PresetAction::Select(i) => self.pending_preset = Some(i),
@@ -864,7 +942,7 @@ fn card_frame(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui)) {
 
 impl eframe::App for SoundApp {
     fn update(&mut self, ctx: &Context, _frame: &mut eframe::Frame) {
-        // Tras un cambio de tamaño, dos frames más dejan los paneles en su sitio.
+        // Two extra frames after a resize leave the panels in place.
         let screen = ctx.screen_rect().size();
         if (screen - self.last_screen).length() > 0.5 {
             self.last_screen = screen;
@@ -929,7 +1007,7 @@ impl eframe::App for SoundApp {
                 self.playhead = 0.0;
             }
         }
-        // Errores del hilo de audio: antes se perdían en silencio.
+        // Audio-thread errors used to be lost silently.
         let audio_err = self.player.last_error().to_string();
         if !audio_err.is_empty() && audio_err != self.last_audio_error {
             self.last_audio_error = audio_err.clone();
@@ -948,7 +1026,7 @@ impl eframe::App for SoundApp {
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(false)
-                .default_width(440.0)
+                .default_width((screen.x - 16.0).clamp(240.0, 440.0))
                 .show(ctx, |ui| {
                     ui.vertical_centered(|ui| {
                         ui.label(RichText::new("\u{1f50a} Sound Maker").size(20.0).strong());
@@ -977,8 +1055,9 @@ impl eframe::App for SoundApp {
                 .open(&mut open)
                 .collapsible(false)
                 .resizable(true)
-                .default_width(520.0)
-                .max_height(420.0)
+                .default_width((screen.x - 16.0).clamp(240.0, 520.0))
+                .max_width((screen.x - 16.0).max(200.0))
+                .max_height((screen.y * 0.85).clamp(200.0, 420.0))
                 .show(ctx, |ui| {
                     if self.history.is_empty() {
                         ui.label("No sounds yet. Pick a preset, randomize or import a code.");
@@ -1066,98 +1145,157 @@ impl eframe::App for SoundApp {
                     .inner_margin(egui::Margin::symmetric(10, 8)),
             )
             .show(ctx, |ui| {
-                // Controles compactos y todos del mismo alto en esta barra.
                 ui.spacing_mut().interact_size.y = TOP_H;
                 ui.spacing_mut().button_padding = egui::vec2(10.0, 4.0);
-                ui.horizontal(|ui| {
-                    ui.label(RichText::new("\u{1f50a} Sound Maker").size(20.0).strong().color(TEXT));
-                    if icon_btn(ui, "i", self.show_info, "About this app and the license") {
-                        self.show_info = !self.show_info;
-                    }
-                    // Estado de la última acción, a la derecha.
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if !self.status.text.is_empty() {
-                            let color = if self.status.error { RED } else { GREEN };
-                            ui.label(RichText::new(&self.status.text).size(13.0).color(color));
+                let avail_w = ui.available_width();
+                let narrow = avail_w < 640.0;
+                if narrow {
+                    // Mobile: title/play/tools, then preset picker full width, then export/import.
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new("\u{1f50a} Sound Maker").size(20.0).strong().color(TEXT));
+                        if icon_btn(ui, "i", self.show_info, "About this app and the license") {
+                            self.show_info = !self.show_info;
+                        }
+                        ui.separator();
+                        let icon = if self.playing { "\u{23f9}" } else { "\u{25b6}" };
+                        let btn = egui::Button::new(
+                            RichText::new(icon).size(18.0).color(Color32::WHITE).strong(),
+                        )
+                        .fill(if self.playing { PANEL2 } else { ACCENT })
+                        .min_size(egui::vec2(44.0, TOP_H))
+                        .corner_radius(CornerRadius::same(6));
+                        if ui.add(btn).on_hover_text(if self.playing { "Stop" } else { "Play" }).clicked() {
+                            if self.playing { self.stop(); } else { self.play(); }
+                        }
+                        if icon_btn(ui, "\u{21a9}", false, "Undo (Ctrl+Z)") { self.undo(); }
+                        if icon_btn(ui, "\u{21aa}", false, "Redo (Ctrl+Shift+Z)") { self.redo(); }
+                        if icon_btn(ui, "\u{2195}", self.show_history, "History (last 100 configurations)") {
+                            self.show_history = !self.show_history;
+                        }
+                        ui.separator();
+                        if ghost_btn(ui, "\u{1f3b2} Random in preset") {
+                            self.randomize_in_preset(); self.play();
+                        }
+                        if ghost_btn(ui, "\u{1f3b2}\u{2728} Full random") {
+                            self.randomize_total(); self.play();
                         }
                     });
-                });
-                ui.add_space(6.0);
-                // Controls row: Play left of the presets, share code beside WAV.
-                // Todos los controles miden TOP_H, así la fila queda alineada.
-                ui.horizontal_wrapped(|ui| {
-                    // Play: same height as all the other buttons.
-                    let icon = if self.playing { "\u{23f9}" } else { "\u{25b6}" };
-                    let btn = egui::Button::new(
-                        RichText::new(icon).size(18.0).color(Color32::WHITE).strong(),
-                    )
-                    .fill(if self.playing { PANEL2 } else { ACCENT })
-                    .min_size(egui::vec2(38.0, TOP_H))
-                    .corner_radius(CornerRadius::same(6));
-                    if ui.add(btn).on_hover_text(if self.playing { "Stop" } else { "Play" }).clicked() {
-                        if self.playing { self.stop(); } else { self.play(); }
-                    }
-                    self.draw_preset_picker(ui);
-                    if icon_btn(ui, "\u{21a9}", false, "Undo (Ctrl+Z)") {
-                        self.undo();
-                    }
-                    if icon_btn(ui, "\u{21aa}", false, "Redo (Ctrl+Shift+Z)") {
-                        self.redo();
-                    }
-                    if icon_btn(ui, "\u{2195}", self.show_history, "History (last 100 configurations)") {
-                        self.show_history = !self.show_history;
-                    }
-                    ui.separator();
-                    if ghost_btn(ui, "\u{1f3b2} Random in preset") {
-                        self.randomize_in_preset();
-                        self.play();
-                    }
-                    if ghost_btn(ui, "\u{1f3b2}\u{2728} Full random") {
-                        self.randomize_total();
-                        self.play();
-                    }
-                    egui::ComboBox::from_id_salt("export_format")
-                        .width(110.0)
-                        .selected_text(self.export_format.label())
-                        .show_ui(ui, |ui| {
-                            for f in ExportFormat::all() {
-                                ui.selectable_value(&mut self.export_format, *f, f.label());
-                            }
+                    ui.add_space(2.0);
+                    ui.horizontal(|ui| {
+                        let w = ui.available_width();
+                        ui.scope(|ui| {
+                            ui.set_min_width(w);
+                            self.draw_preset_picker(ui, ctx, (w - 80.0).max(80.0));
                         });
-                    if ghost_btn(ui, "\u{2b07} Download") {
-                        self.download_audio();
-                    }
-                    if ghost_btn(ui, "Use as preset") {
-                        self.use_as_temp_preset();
-                    }
-                    ui.separator();
-                    // Share sound, beside the WAV export.
-                    if ghost_btn(ui, "Copy code") { self.copy_share(ctx); }
-                    if ghost_btn(ui, "Download code") {
-                        self.download_skc();
-                    }
-                    // add_sized: el campo mide lo mismo que los botones (TOP_H).
-                    let field = ui.add_sized(
-                        [190.0, TOP_H],
-                        egui::TextEdit::singleline(&mut self.import_text)
-                            .margin(egui::Margin::symmetric(8, 6))
-                            .hint_text("Paste a code..."),
-                    );
-                    self.import_focused = field.has_focus();
-                    let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                    if ghost_btn(ui, "Load") || enter { self.import_share(); }
-                    if ghost_btn(ui, "Load code from file") {
-                        #[cfg(not(target_arch = "wasm32"))]
-                        self.import_skc_file();
-                        #[cfg(target_arch = "wasm32")]
-                        {
-                            let ctx2 = ctx.clone();
-                            crate::wav::pick_file_text(".skc,.txt,text/plain", move |text| {
-                                ctx2.data_mut(|d| d.insert_temp(egui::Id::new("pending_file_text"), text));
+                    });
+                    ui.add_space(2.0);
+                    ui.horizontal_wrapped(|ui| {
+                        egui::ComboBox::from_id_salt("export_format")
+                            .width(110.0)
+                            .selected_text(self.export_format.label())
+                            .show_ui(ui, |ui| {
+                                for f in ExportFormat::all() {
+                                    ui.selectable_value(&mut self.export_format, *f, f.label());
+                                }
                             });
+                        if ghost_btn(ui, "\u{2b07} Download") { self.download_audio(); }
+                        if ghost_btn(ui, "Use as preset") { self.use_as_temp_preset(); }
+                        ui.separator();
+                        if ghost_btn(ui, "Copy code") { self.copy_share(ctx); }
+                        if ghost_btn(ui, "Download code") { self.download_skc(); }
+                        let field_w = (ui.available_width() - 150.0).clamp(120.0, 190.0);
+                        let field = ui.add_sized(
+                            [field_w, TOP_H],
+                            egui::TextEdit::singleline(&mut self.import_text)
+                                .margin(egui::Margin::symmetric(8, 2))
+                                .hint_text("Paste a code..."),
+                        );
+                        self.import_focused = field.has_focus();
+                        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if ghost_btn(ui, "Load") || enter { self.import_share(); }
+                        if ghost_btn(ui, "Load code from file") {
+                            #[cfg(not(target_arch = "wasm32"))]
+                            self.import_skc_file();
+                            #[cfg(target_arch = "wasm32")]
+                            {
+                                let ctx2 = ctx.clone();
+                                crate::wav::pick_file_text(".skc,.txt,text/plain", move |text| {
+                                    ctx2.data_mut(|d| d.insert_temp(egui::Id::new("pending_file_text"), text));
+                                });
+                            }
                         }
-                    }
-                });
+                    });
+                } else {
+                    // Desktop/medium: one wrapped row. It wraps only if it truly does not fit.
+                    let picker_w = if avail_w >= 1100.0 { 220.0 } else { 170.0 };
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new("\u{1f50a} Sound Maker").size(20.0).strong().color(TEXT));
+                        if icon_btn(ui, "i", self.show_info, "About this app and the license") {
+                            self.show_info = !self.show_info;
+                        }
+                        ui.separator();
+                        let icon = if self.playing { "\u{23f9}" } else { "\u{25b6}" };
+                        let btn = egui::Button::new(
+                            RichText::new(icon).size(18.0).color(Color32::WHITE).strong(),
+                        )
+                        .fill(if self.playing { PANEL2 } else { ACCENT })
+                        .min_size(egui::vec2(44.0, TOP_H))
+                        .corner_radius(CornerRadius::same(6));
+                        if ui.add(btn).on_hover_text(if self.playing { "Stop" } else { "Play" }).clicked() {
+                            if self.playing { self.stop(); } else { self.play(); }
+                        }
+                        self.draw_preset_picker(ui, ctx, picker_w);
+                        if icon_btn(ui, "\u{21a9}", false, "Undo (Ctrl+Z)") { self.undo(); }
+                        if icon_btn(ui, "\u{21aa}", false, "Redo (Ctrl+Shift+Z)") { self.redo(); }
+                        if icon_btn(ui, "\u{2195}", self.show_history, "History (last 100 configurations)") {
+                            self.show_history = !self.show_history;
+                        }
+                        ui.separator();
+                        if ghost_btn(ui, "\u{1f3b2} Random in preset") {
+                            self.randomize_in_preset(); self.play();
+                        }
+                        if ghost_btn(ui, "\u{1f3b2}\u{2728} Full random") {
+                            self.randomize_total(); self.play();
+                        }
+                        egui::ComboBox::from_id_salt("export_format")
+                            .width(110.0)
+                            .selected_text(self.export_format.label())
+                            .show_ui(ui, |ui| {
+                                for f in ExportFormat::all() {
+                                    ui.selectable_value(&mut self.export_format, *f, f.label());
+                                }
+                            });
+                        if ghost_btn(ui, "\u{2b07} Download") { self.download_audio(); }
+                        if ghost_btn(ui, "Use as preset") { self.use_as_temp_preset(); }
+                        ui.separator();
+                        if ghost_btn(ui, "Copy code") { self.copy_share(ctx); }
+                        if ghost_btn(ui, "Download code") { self.download_skc(); }
+                        let field = ui.add_sized(
+                            [190.0, TOP_H],
+                            egui::TextEdit::singleline(&mut self.import_text)
+                                .margin(egui::Margin::symmetric(8, 2))
+                                .hint_text("Paste a code..."),
+                        );
+                        self.import_focused = field.has_focus();
+                        let enter = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                        if ghost_btn(ui, "Load") || enter { self.import_share(); }
+                        if ghost_btn(ui, "Load code from file") {
+                            #[cfg(not(target_arch = "wasm32"))]
+                            self.import_skc_file();
+                            #[cfg(target_arch = "wasm32")]
+                            {
+                                let ctx2 = ctx.clone();
+                                crate::wav::pick_file_text(".skc,.txt,text/plain", move |text| {
+                                    ctx2.data_mut(|d| d.insert_temp(egui::Id::new("pending_file_text"), text));
+                                });
+                            }
+                        }
+                        if !self.status.text.is_empty() {
+                            let col = if self.status.error { RED } else { GREEN };
+                            ui.label(RichText::new(&self.status.text).color(col).small());
+                        }
+                    });
+                }
             });
 
         egui::CentralPanel::default().show(ctx, |ui| {
@@ -1176,9 +1314,9 @@ impl eframe::App for SoundApp {
                         self.draw_waveform(ui, 150.0);
                         ui.add_space(10.0);
 
-                        // Dos columnas solo si cada tarjeta cabe entera
-                        // (candado + nombre + slider + valor).
-                        let two_col = content_w > 900.0;
+                        // Two columns only if each card still fits whole
+                        // (lock + name + slider + value).
+                        let two_col = content_w > 820.0;
                         let draw_left = |ui: &mut egui::Ui, app: &mut SoundApp| {
                             card_frame(ui, "Wave and pitch", |ui| {
                                 if wave_combo(ui, &mut app.settings.wave, &mut app.locks.wave) {
@@ -1242,7 +1380,7 @@ impl eframe::App for SoundApp {
                             draw_effects(ui, self);
                         }
 
-                        // Un solo render por cambio: antes se hacía dos veces.
+                        // One render per change (it used to render twice).
                         if self.settings != before {
                             self.regenerate_preview();
                             self.mark_edited();

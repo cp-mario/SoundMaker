@@ -3,7 +3,7 @@ use crate::engine::SAMPLE_RATE;
 fn put_u16(b: &mut Vec<u8>, v: u16) { b.extend_from_slice(&v.to_le_bytes()); }
 fn put_u32(b: &mut Vec<u8>, v: u32) { b.extend_from_slice(&v.to_le_bytes()); }
 
-/// WAV PCM 16 bits, estéreo, 44.1 kHz. `samples` va intercalado [L, R, L, R...].
+/// 16-bit PCM WAV, stereo, 44.1 kHz. `samples` is interleaved [L, R, L, R...].
 pub fn encode_wav(samples: &[f32]) -> Vec<u8> {
     let channels: u16 = 2;
     let bits: u16 = 16;
@@ -13,7 +13,7 @@ pub fn encode_wav(samples: &[f32]) -> Vec<u8> {
     put_u32(&mut out, 36 + data_size);
     out.extend_from_slice(b"WAVEfmt ");
     put_u32(&mut out, 16);
-    put_u16(&mut out, 1); // PCM
+    put_u16(&mut out, 1); // PCM format
     put_u16(&mut out, channels);
     put_u32(&mut out, SAMPLE_RATE);
     put_u32(&mut out, SAMPLE_RATE * channels as u32 * 2);
@@ -44,7 +44,7 @@ fn base64_encode(data: &[u8]) -> String {
 }
 
 
-/// WAV PCM 8 bits sin signo, estéreo, 44.1 kHz (retro, mitad de tamaño).
+/// Unsigned 8-bit PCM WAV, stereo, 44.1 kHz (retro, half the size).
 pub fn encode_wav8(samples: &[f32]) -> Vec<u8> {
     let channels: u16 = 2;
     let data_size = samples.len() as u32;
@@ -110,10 +110,10 @@ fn utf8_coded(mut v: u32) -> Vec<u8> {
 fn flac_frame(stereo: &[f32], frame_no: u32, n: usize) -> Vec<u8> {
     let full = n == 4096;
     let mut frame: Vec<u8> = Vec::with_capacity(16 + n * 4);
-    frame.extend_from_slice(&0xFFF8u16.to_be_bytes()); // sync + reserved + bloqueo fijo
+    frame.extend_from_slice(&0xFFF8u16.to_be_bytes()); // sync + reserved + fixed blocking
     let bs_code: u8 = if full { 0xC } else { 0x7 };
-    frame.push((bs_code << 4) | 0xC); // bloque | 44100 Hz
-    frame.push(0x18); // 2 canales independientes, 16 bits
+    frame.push((bs_code << 4) | 0xC); // block size | 44100 Hz
+    frame.push(0x18); // 2 independent channels, 16 bits
     if !full {
         frame.push((n - 1) as u8);
     }
@@ -121,7 +121,7 @@ fn flac_frame(stereo: &[f32], frame_no: u32, n: usize) -> Vec<u8> {
     let c8 = crc8(&frame);
     frame.push(c8);
     for ch in 0..2 {
-        frame.push(0x02); // subframe verbatim, sin bits desperdiciados
+        frame.push(0x02); // verbatim subframe, no wasted bits
         for i in 0..n {
             let v = stereo[i * 2 + ch].clamp(-1.0, 1.0);
             frame.extend(((v * 32767.0).round() as i16).to_be_bytes());
@@ -132,21 +132,21 @@ fn flac_frame(stereo: &[f32], frame_no: u32, n: usize) -> Vec<u8> {
     frame
 }
 
-/// FLAC sin compresión (subframes verbatim): válido y sin dependencias.
-/// Mismo tamaño que WAV, pero es un formato estándar de audio sin pérdida.
+/// Uncompressed FLAC (verbatim subframes): valid, no dependencies.
+/// Same size as WAV, but a standard lossless audio format.
 pub fn encode_flac(samples: &[f32]) -> Vec<u8> {
     let total = (samples.len() / 2) as u64;
     let mut out: Vec<u8> = Vec::new();
     out.extend_from_slice(b"fLaC");
-    out.push(0x80); // último bloque de metadatos, tipo STREAMINFO
+    out.push(0x80); // last metadata block, STREAMINFO type
     out.extend_from_slice(&[0, 0, 34]);
-    out.extend_from_slice(&4096u16.to_be_bytes()); // bloque mínimo
-    out.extend_from_slice(&4096u16.to_be_bytes()); // bloque máximo
-    out.extend_from_slice(&[0, 0, 0]); // tamaño de frame mínimo (desconocido)
-    out.extend_from_slice(&[0, 0, 0]); // tamaño de frame máximo (desconocido)
+    out.extend_from_slice(&4096u16.to_be_bytes()); // minimum block size
+    out.extend_from_slice(&4096u16.to_be_bytes()); // maximum block size
+    out.extend_from_slice(&[0, 0, 0]); // minimum frame size (unknown)
+    out.extend_from_slice(&[0, 0, 0]); // maximum frame size (unknown)
     let packed: u64 = ((SAMPLE_RATE as u64) << 44) | (1u64 << 41) | (15u64 << 36) | total;
     out.extend_from_slice(&packed.to_be_bytes());
-    out.extend_from_slice(&[0u8; 16]); // MD5 sin calcular (0 = no disponible)
+    out.extend_from_slice(&[0u8; 16]); // MD5 not computed (0 = unavailable)
     let frames_total = (samples.len() / 2) as usize;
     let mut pos = 0usize;
     let mut no = 0u32;
@@ -159,8 +159,8 @@ pub fn encode_flac(samples: &[f32]) -> Vec<u8> {
     out
 }
 
-/// Descarga bytes arbitrarios: enlace `data:` en web, archivo en escritorio
-/// (en escritorio la app prefiere el diálogo de guardar de `rfd`).
+/// Download arbitrary bytes: `data:` link on web, file on desktop
+/// (the app prefers the `rfd` save dialog on desktop).
 #[allow(dead_code)]
 #[allow(dead_code, unused_variables)]
 pub fn download_bytes(bytes: &[u8], filename: &str, mime: &str) -> Result<String, String> {
@@ -184,8 +184,8 @@ pub fn download_bytes(bytes: &[u8], filename: &str, mime: &str) -> Result<String
     }
 }
 
-/// Descarga el WAV. En WASM crea un enlace `data:`; en escritorio escribe
-/// el archivo en la carpeta actual y devuelve su nombre.
+/// Download the WAV. On WASM it uses a `data:` link; on desktop it writes
+/// the file to the current folder and returns its name.
 pub fn download_wav(samples: &[f32], filename: &str) -> Result<String, String> {
     let bytes = encode_wav(samples);
     #[cfg(target_arch = "wasm32")]
@@ -208,8 +208,77 @@ pub fn download_wav(samples: &[f32], filename: &str) -> Result<String, String> {
     }
 }
 
-/// Abre el selector de archivos del navegador y llama a `on_text` con el
-/// contenido del archivo elegido. En escritorio no hace nada.
+/// `localStorage` key for favorites (web only).
+#[cfg(target_arch = "wasm32")]
+const FAVORITES_KEY: &str = "sound_maker_favorites";
+
+/// Read text from `localStorage` (web only). Returns `None` on desktop.
+#[cfg(target_arch = "wasm32")]
+fn storage_get(key: &str) -> Option<String> {
+    let window = web_sys::window()?;
+    let storage = window.local_storage().ok()??;
+    storage.get_item(key).ok().flatten()
+}
+
+/// Write text to `localStorage` (web only). Does nothing on desktop.
+#[cfg(target_arch = "wasm32")]
+fn storage_set(key: &str, value: &str) {
+    let Some(window) = web_sys::window() else { return };
+    let Ok(Some(storage)) = window.local_storage() else { return };
+    let _ = storage.set_item(key, value);
+}
+
+/// Path of the favorites file on desktop.
+#[cfg(not(target_arch = "wasm32"))]
+fn favorites_path() -> Option<std::path::PathBuf> {
+    let base = std::env::var_os("APPDATA")
+        .map(std::path::PathBuf::from)
+        .or_else(|| std::env::var_os("LOCALAPPDATA").map(std::path::PathBuf::from))?;
+    Some(base.join("SoundMaker").join("favorites.txt"))
+}
+
+/// Load saved favorites: one preset per line, blank lines ignored.
+/// On web they come from `localStorage`.
+pub fn load_favorites() -> Vec<String> {
+    let text: Option<String> = {
+        #[cfg(target_arch = "wasm32")]
+        {
+            storage_get(FAVORITES_KEY)
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            favorites_path()
+                .and_then(|p| std::fs::read_to_string(p).ok())
+        }
+    };
+    let Some(text) = text else { return Vec::new() };
+    text.lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+/// Save favorites: one preset per line.
+/// Writes the file on desktop, `localStorage` on web.
+pub fn save_favorites(favs: &[String]) {
+    let text = favs.join("\n");
+    #[cfg(target_arch = "wasm32")]
+    {
+        storage_set(FAVORITES_KEY, &text);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if let Some(path) = favorites_path() {
+            if let Some(dir) = path.parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            let _ = std::fs::write(&path, text);
+        }
+    }
+}
+
+/// Open the browser file picker and call `on_text` with the chosen file.
+/// Does nothing on desktop.
 #[cfg(target_arch = "wasm32")]
 pub fn pick_file_text<F>(accept: &str, on_text: F)
 where

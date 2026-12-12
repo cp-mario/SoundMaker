@@ -1,8 +1,7 @@
 [build]
 target = "index.html"
 
-# Sirve en 127.0.0.1 (nunca 0.0.0.0 en esta máquina).
-# 8080 lo usa PixelPro; este proyecto usa 8092.
+
 [serve]
 addresses = ["127.0.0.1"]
-port = 8092
+port = 8081

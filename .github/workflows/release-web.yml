@@ -1,0 +1,50 @@
+name: Release web
+
+# Build the web version and attach it to the GitHub Release.
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Trunk
+        uses: trunk-rs/trunk-action@v0.3.1
+
+      - name: Build the web version
+        run: trunk build --release
+
+      - name: Pack the web files
+        run: |
+          cd dist
+          zip -r ../sound-maker-web.zip .
+
+      - name: Upload to Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: sound-maker-web
+          path: sound-maker-web.zip
+
+      - name: Attach to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: sound-maker-web.zip
+          fail_on_unmatched_files: true

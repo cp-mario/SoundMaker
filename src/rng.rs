@@ -1,4 +1,4 @@
-/// PRNG xorshift64* — propio, sin depender de `rand`.
+/// xorshift64* PRNG. No external crate needed.
 #[derive(Debug, Clone)]
 pub struct Rng {
     state: u64,
@@ -12,7 +12,6 @@ impl Rng {
             s = 0x9E3779B97F4A7C15;
         }
         let mut r = Self { state: s, seed };
-        // Calentar el estado.
         for _ in 0..8 {
             r.next_u64();
         }
@@ -28,17 +27,17 @@ impl Rng {
         x.wrapping_mul(0x2545F4914F6CDD1D)
     }
 
-    /// Uniforme en [0, 1).
+    /// Uniform in [0, 1).
     pub fn f32(&mut self) -> f32 {
         (self.next_u64() >> 40) as f32 / (1u64 << 24) as f32
     }
 
-    /// Uniforme en [lo, hi].
+    /// Uniform in [lo, hi].
     pub fn range(&mut self, lo: f32, hi: f32) -> f32 {
         lo + self.f32() * (hi - lo)
     }
 
-    /// Uniforme logarítmico en [lo, hi] (útil para frecuencias / tiempos).
+    /// Log-uniform in [lo, hi]; good for frequencies and times.
     pub fn log_range(&mut self, lo: f32, hi: f32) -> f32 {
         let l = lo.ln();
         let h = hi.ln();

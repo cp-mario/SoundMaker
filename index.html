@@ -10,13 +10,13 @@
     <title>Sound Maker</title>
     <style>
       html, body { margin: 0; height: 100%; background: #14151c; overflow: hidden; }
-      /* Ocupa toda la pantalla, sin centrar en un cuadro pequeño. */
+      /* Full screen, not centred in a small box. */
       #the_canvas { width: 100%; height: 100%; display: block; touch-action: none; }
     </style>
     <link data-trunk rel="copy-file" href="icon.png" />
     <link data-trunk rel="copy-file" href="favicon.svg" />
-    <!-- Trunk: compila Rust a WASM y enlaza el JS generado. -->
-    <link data-trunk rel="rust" href="Cargo.toml" data-bin="sound-maker" data-wasm-opt="z" />
+    <!-- Trunk compiles Rust to WASM and links the generated JS. -->
+    <link data-trunk rel="rust" href="Cargo.toml" data-bin="sound-maker" data-wasm-opt="0" data-release="true" />
   </head>
   <body>
     <canvas id="the_canvas"></canvas>

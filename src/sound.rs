@@ -1,6 +1,6 @@
 use crate::rng::Rng;
 use egui::epaint::Color32;
-use egui::{ComboBox, CornerRadius, Response, Slider, Stroke, Ui};
+use egui::{CornerRadius, Response, Slider, Stroke, Ui};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum WaveType {
@@ -54,24 +54,24 @@ pub struct SoundSettings {
     pub pitch_env_time: f32,   // s
     pub noise_level: f32,  // 0..1
     pub noise_cutoff: f32, // Hz
-    pub filter_cutoff: f32, // Hz (0 = cerrado)
+    pub filter_cutoff: f32, // Hz (0 = closed)
     pub distortion: f32,   // 0..1
-    pub echo_time: f32,    // s (0 = sin eco)
+    pub echo_time: f32,    // s (0 = no echo)
     pub echo_feedback: f32, // 0..1
-    pub pan: f32,          // -1..1 (inicio)
-    pub pan_end: f32,      // -1..1 (final; = pan si no se mueve)
-    pub slide_curve: f32,  // -1..1 curva del slide de frecuencia (0 = recta)
-    pub filter_sweep: f32, // -1..1 barrido del filtro durante el sonido
-    pub tremolo_depth: f32, // 0..1 profundidad del trémolo (volumen)
-    pub tremolo_freq: f32, // Hz velocidad del trémolo
-    pub pitch_jump_amount: f32, // -1..1 salto alternante de tono (octavas)
-    pub pitch_jump_interval: f32, // s cada cuánto alterna (0 = sin salto)
-    pub bitcrush: f32,     // 0..1 trituración digital retro
-    pub sub_mix: f32,       // 0..1 sub-oscilador una octava abajo
-    pub chorus_depth: f32,  // 0..1 profundidad del coro
-    pub chorus_rate: f32,   // Hz velocidad del coro
-    pub reverb_mix: f32,    // 0..1 mezcla de reverb
-    pub reverb_decay: f32,  // s cola de reverb
+    pub pan: f32,          // -1..1 (start)
+    pub pan_end: f32,      // -1..1 (end; = pan if untouched)
+    pub slide_curve: f32,  // -1..1 pitch slide curve (0 = straight)
+    pub filter_sweep: f32, // -1..1 filter sweep during the sound
+    pub tremolo_depth: f32, // 0..1 tremolo depth (volume)
+    pub tremolo_freq: f32, // Hz tremolo speed
+    pub pitch_jump_amount: f32, // -1..1 alternating pitch jump (octaves)
+    pub pitch_jump_interval: f32, // s how often it alternates (0 = no jump)
+    pub bitcrush: f32,     // 0..1 retro digital crush
+    pub sub_mix: f32,       // 0..1 sub-oscillator one octave down
+    pub chorus_depth: f32,  // 0..1 chorus depth
+    pub chorus_rate: f32,   // Hz chorus speed
+    pub reverb_mix: f32,    // 0..1 reverb mix
+    pub reverb_decay: f32,  // s reverb tail
     pub seed: u64,
 }
 
@@ -118,8 +118,7 @@ impl Default for SoundSettings {
     }
 }
 
-/// Candado por parámetro. false = libre para aleatorizar.
-/// Cada control tiene el suyo: se bloquea de uno en uno, no por grupos.
+/// Per-parameter lock. `false` = free to randomize; each control locks on its own.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Locks {
     pub wave: bool,
@@ -160,8 +159,8 @@ pub struct Locks {
 }
 
 impl Locks {
-    // Un grupo solo se salta entero si TODOS sus parámetros están bloqueados.
-    // Si se bloquea uno solo, el grupo se genera y `keep_locked` lo restaura.
+    // A group is skipped whole only if ALL its params are locked.
+    // If just one is locked, `keep_locked` restores it after generation.
     fn freq(&self) -> bool { self.freq_start && self.freq_end && self.slide_curve }
     fn envelope(&self) -> bool { self.attack && self.decay && self.sustain && self.release }
     fn duty(&self) -> bool { self.duty && self.duty_end }
@@ -188,7 +187,7 @@ impl SoundSettings {
         if !locks.freq() {
             let base = rng.log_range(60.0, 1800.0);
             s.freq_start = base;
-            // slide: a veces sube, a veces baja, a veces se queda
+            // slide: sometimes up, sometimes down, sometimes flat
             let r = rng.f32();
             if r < 0.35 {
                 s.freq_end = base * rng.log_range(0.15, 0.6);
@@ -296,25 +295,22 @@ impl SoundSettings {
                 s.reverb_decay = rng.log_range(0.15, 1.2);
             } else { s.reverb_mix = 0.0; }
         }
-        // Los parámetros bloqueados conservan el valor actual, no el de fábrica.
+        // Locked params keep their current value, not the factory default.
         s.keep_locked(current, &locks);
         s.clamp();
         s
     }
 
-    /// Variación aleatoria DENTRO del preset actual, como el "Mutate" de
-    /// BFXR/sfxr: cada parámetro libre tiene una probabilidad de cambiar y,
-    /// si cambia, se mueve un poco (como mucho ±5 % de su rango completo),
-    /// sin cambiar de onda ni reinventar el sonido.
-    /// Respeta los candados.
+    /// Small random variation INSIDE the current preset (BFXR/sfxr "Mutate"):
+    /// each free param may move a little (at most ±5% of its full range).
+    /// Does not reinvent the sound. Respects locks.
     pub fn randomize_around(&mut self, rng: &mut Rng, locks: Locks) {
         let before = *self;
-        // Como en sfxr: cada parámetro, con un 50 % de probabilidad, se mueve
-        // en [-0.05, +0.05] de su intervalo completo (0..1 normalizado).
-        // Las frecuencias y los tiempos van en escala logarítmica.
-        let j = |rng: &mut Rng| rng.range(-0.05, 0.05); // salto normalizado base
+        // As in sfxr: 50% chance each param moves by [-0.05, +0.05] of its full range.
+        // Frequencies and times move on a log scale.
+        let j = |rng: &mut Rng| rng.range(-0.05, 0.05); // base normalized step
         let jit = |v: f32, lo: f32, hi: f32, rng: &mut Rng| -> f32 {
-            // v en [lo,hi] lineal -> mueve y devuelve
+            // v in [lo,hi], linear -> move and return
             let n = (v - lo) / (hi - lo);
             (n + j(rng)).clamp(0.0, 1.0) * (hi - lo) + lo
         };
@@ -326,7 +322,7 @@ impl SoundSettings {
         };
 
         if !locks.wave && rng.chance(0.05) {
-            // Como mucho una onda vecina: casi nunca cambia.
+            // At most a neighbouring wave: almost never changes.
             self.wave = *rng.pick(WaveType::all());
         }
         if !locks.freq() {
@@ -403,7 +399,7 @@ impl SoundSettings {
             if rng.chance(0.5) { self.reverb_mix = jit(self.reverb_mix, 0.0, 1.0, rng); }
             if rng.chance(0.5) { self.reverb_decay = jit_log(self.reverb_decay.max(0.05), 0.05, 1.5, rng); }
         }
-        // Restaura uno a uno los parámetros bloqueados.
+        // Restore locked params one by one.
         self.keep_locked(&before, &locks);
         self.clamp();
     }
@@ -446,8 +442,8 @@ impl SoundSettings {
         self.reverb_decay = c(self.reverb_decay, 0.05, 1.5);
     }
 
-    /// Copia los valores bloqueados de `from` (el sonido actual).
-    /// Así cada parámetro se puede fijar por separado.
+    /// Copy the locked values from `from` (the current sound).
+    /// Each param can be pinned on its own.
     pub fn keep_locked(&mut self, from: &SoundSettings, locks: &Locks) {
         if locks.wave { self.wave = from.wave; }
         if locks.freq_start { self.freq_start = from.freq_start; }
@@ -486,7 +482,7 @@ impl SoundSettings {
         if locks.pan_end { self.pan_end = from.pan_end; }
     }
 
-    /// Comparte el sonido como texto: `SM1;semilla;valores...`
+    /// Share the sound as text: `SM3;seed;values...` (SM1/SM2 accepted on read).
     pub fn to_share_string(&self) -> String {
         let f = |v: f32| format!("{v:.4}");
         let vals = [
@@ -538,7 +534,7 @@ impl SoundSettings {
             s.pitch_jump_amount = nums[26]; s.pitch_jump_interval = nums[27];
             s.bitcrush = nums[28];
         } else {
-            s.pan_end = s.pan; // SM1 de 21 valores
+            s.pan_end = s.pan; // SM1: 21 values only
         }
         if nums.len() == 34 {
             s.sub_mix = nums[29]; s.chorus_depth = nums[30]; s.chorus_rate = nums[31];
@@ -556,7 +552,7 @@ pub struct Preset {
 }
 
 impl Preset {
-    /// (nombre, ajustes, etiqueta) clonable para evitar préstamos en la UI.
+    /// (name, settings, label); cloneable to avoid borrows in the UI.
     pub fn as_parts(&self) -> (&'static str, SoundSettings, &'static str) {
         (self.name, self.settings, self.label)
     }
@@ -786,9 +782,8 @@ pub fn presets() -> Vec<Preset> {
     v
 }
 
-// ---------- Helpers de UI ----------
 
-/// Candado de un parámetro. Se ve como un botón: ámbar cuando está cerrado.
+/// Lock button for one parameter. Amber when locked.
 pub fn lock_btn(ui: &mut Ui, locked: &mut bool, tooltip: &str) -> Response {
     const ON: Color32 = Color32::from_rgb(255, 190, 60);
     const ON_FILL: Color32 = Color32::from_rgb(70, 58, 22);
@@ -833,12 +828,14 @@ pub fn slider_lock(
     let mut released = false;
     ui.horizontal(|ui| {
         lock_btn(ui, locked, tooltip);
-        ui.add_sized([150.0, 20.0], egui::Label::new(label).truncate())
+        // Label shrinks on narrow screens so the track keeps >= ~80 px.
+        let label_w = (ui.available_width() - 180.0).clamp(80.0, 150.0);
+        ui.add_sized([label_w, 20.0], egui::Label::new(label).truncate())
             .on_hover_text(tooltip);
-        let slider_w = (ui.available_width() - 76.0).max(110.0);
+        let slider_w = (ui.available_width() - 76.0).max(56.0);
         ui.spacing_mut().slider_width = slider_w;
-        // Rangos muy amplios (frecuencias, tiempos, cortes) van en escala
-        // logarítmica: los valores cortos dejan de amontonarse a la izquierda.
+        // Very wide ranges (freqs, times, cutoffs) use a log scale:
+        // short values stop piling up on the left.
         let wide = *range.start() > 0.0
             && *range.end() / *range.start() >= 80.0;
         let r = ui.add(Slider::new(value, range).logarithmic(wide).show_value(false));
@@ -859,16 +856,24 @@ pub fn wave_combo(ui: &mut Ui, wave: &mut WaveType, locked: &mut bool) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         lock_btn(ui, locked, "Lock the wave so Random does not change it.");
-        ui.label("Wave:");
-        ComboBox::from_id_salt("wave_combo")
-            .selected_text(wave.label())
-            .show_ui(ui, |ui| {
-                for w in WaveType::all() {
-                    if ui.selectable_value(wave, *w, w.label()).clicked() {
-                        changed = true;
-                    }
+        // Same height (20 px) and label width as the sliders.
+        // Same label rule as the sliders.
+        let label_w = (ui.available_width() - 180.0).clamp(80.0, 150.0);
+        ui.add_sized([label_w, 20.0], egui::Label::new("Wave:").truncate())
+            .on_hover_text("Shape of the sound.");
+        let w = (ui.available_width() - 8.0).max(56.0);
+        let btn = egui::Button::new(wave.label())
+            .min_size(egui::vec2(w, 20.0))
+            .corner_radius(CornerRadius::same(4));
+        let resp = ui.add(btn).on_hover_text("Shape of the sound.");
+        egui::Popup::menu(&resp).width(w).show(|ui| {
+            ui.set_min_width(w);
+            for cand in WaveType::all() {
+                if ui.selectable_value(wave, *cand, cand.label()).clicked() {
+                    changed = true;
                 }
-            });
+            }
+        });
     });
     changed
 }

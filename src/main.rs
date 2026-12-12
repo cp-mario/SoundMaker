@@ -3,7 +3,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1500.0, 900.0])
-            .with_min_inner_size([1000.0, 640.0])
+            .with_min_inner_size([420.0, 560.0])
             .with_title("Sound Maker")
             .with_icon(
                 eframe::icon_data::from_png_bytes(include_bytes!("../icon.png"))
@@ -44,7 +44,7 @@ fn main() {
     });
 }
 
-/// En el navegador un fallo antes dejaba la pantalla en blanco, sin pistas.
+/// In the browser a failure used to leave a blank screen with no clues.
 #[cfg(target_arch = "wasm32")]
 fn install_panic_hook() {
     std::panic::set_hook(Box::new(|info| {
