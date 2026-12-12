@@ -30,7 +30,7 @@ jobs:
         uses: cargo-bins/cargo-binstall@main
 
       - name: Install Trunk
-        run: cargo binstall -y --no-confirm trunk@0.22.2
+        run: cargo binstall -y trunk@0.22.2
 
       - name: Build the web version
         run: trunk build --release
