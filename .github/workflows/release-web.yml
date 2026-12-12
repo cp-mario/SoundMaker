@@ -10,6 +10,12 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-web
+  cancel-in-progress: true
 
 jobs:
   build-web:
@@ -33,7 +39,13 @@ jobs:
         run: cargo binstall -y trunk@0.22.2
 
       - name: Build the web version
-        run: trunk build --release
+        run: trunk build --release --public-url="./"
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Disable Jekyll
+        run: touch dist/.nojekyll
 
       - name: Pack the web files
         run: |
@@ -51,3 +63,19 @@ jobs:
         with:
           files: sound-maker-web.zip
           fail_on_unmatched_files: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy-pages:
+    needs: build-web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
