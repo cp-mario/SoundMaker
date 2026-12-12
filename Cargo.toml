@@ -3,7 +3,7 @@ name = "sound-maker"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "BFXR-style sound effect generator. Rust + egui, desktop and WASM."
+description = "Sound effect generator."
 authors = ["SoundMaker contributors"]
 
 [lib]

@@ -1,51 +1,51 @@
 # SoundMaker
 
-Generador de efectos de sonido estilo **BFXR**, hecho en **Rust + egui**.
-Funciona en escritorio y en el navegador (WASM). Licencia **MIT**.
+A sound effect generator, made in **Rust + egui**.
+Works on desktop and in the browser (WASM). **MIT** license.
 
-> **Los sonidos que generas son 100% tuyos.** Todo se sintetiza desde los
-> parámetros: no hay samples ni material de terceros. Sin royalties:
-> úsalos en tus juegos y proyectos.
+> **The sounds you generate are 100% yours.** Everything is synthesized
+> from the parameters: there are no samples and no third-party material.
+> No royalties: use them in your games and projects.
 
-## Qué trae
+## What's inside
 
-- **Ondas** sine, square, saw, triangle y noise, con duty cycle ajustable.
-- **Tono**: frecuencia inicial/final, empuje de tono y vibrato.
-- **Volumen y envolvente ADSR** (attack, decay, sustain, release).
-- **Efectos**: filtro paso-bajo, distorsión suave, eco con repetición y pan estéreo.
-- **100 presets** de un clic: Moneda, Salto, Láser, Explosión, Subida de poder,
-  Daño, Clic, Seleccionar, Error, Victoria y muchos más.
-- **🎲 Aleatorio** y **✨ Variar** (mutación). Candados 🔒 por parámetro para
-  fijar lo que no quieres que cambie.
-- **Copiar/pegar código** del sonido (`SM1;…`) para compartirlo y recuperarlo.
-- **Exportar a WAV** (WAV 16/8 bits o FLAC, 44.1 kHz, estéreo).
-- Vista previa de la forma de onda con la envolvente, en vivo.
+- **Waves**: sine, square, saw, triangle and noise, with adjustable duty cycle.
+- **Pitch**: start/end frequency, pitch push and vibrato.
+- **Volume and ADSR envelope** (attack, decay, sustain, release).
+- **Effects**: low-pass filter, soft distortion, echo with repeat and stereo pan.
+- **100 presets** in one click: Coin, Jump, Laser, Explosion, Power-up,
+  Hurt, Click, Select, Error, Victory and many more.
+- **🎲 Random** and **✨ Vary** (mutation). Locks 🔒 per parameter to keep
+  what you don't want changed.
+- **Copy/paste sound code** (`SM1;…`) to share it and get it back.
+- **Export to WAV** (WAV 16/8-bit or FLAC, 44.1 kHz, stereo).
+- Live waveform preview with the envelope.
 
-## Uso
+## Use
 
-### Escritorio
+### Desktop
 
 ```bash
 cargo run --release
 ```
 
-### Navegador (WASM)
+### Browser (WASM)
 
-Necesitas [Trunk](https://trunkrs.dev/):
+You need [Trunk](https://trunk-rs.github.io/trunk/):
 
 ```bash
 trunk serve
 ```
 
-Abre http://127.0.0.1:8080 y pulsa **▶ Escuchar** (el navegador pide un clic
-antes de sonar; es normal).
+Open http://127.0.0.1:8081 and press **▶ Play** (the browser asks for a click
+before playing sound; that is normal).
 
-## Dependencias
+## Dependencies
 
-Pocas, a propósito: `eframe`/`egui` (UI), `cpal` (audio de escritorio) y
-`wasm-bindgen` + `web-sys` (audio en navegador). El aleatorio, la síntesis y
-el WAV están escritos en este proyecto, sin crates extra.
+Few, on purpose: `eframe`/`egui` (UI), `cpal` (desktop audio) and
+`wasm-bindgen` + `web-sys` (browser audio). The random generator, the
+synthesis and the WAV writing are written in this project, with no extra crates.
 
-## Licencia
+## License
 
-MIT — ver `LICENSE`. Los sonidos generados con la app son tuyos.
+MIT — see `LICENSE`. The sounds generated with the app are yours.
