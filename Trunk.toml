@@ -2,6 +2,7 @@
 target = "index.html"
 
 # Sirve en 127.0.0.1 (nunca 0.0.0.0 en esta máquina).
+# 8080 lo usa PixelPro; este proyecto usa 8092.
 [serve]
-address = "127.0.0.1"
-port = 8080
+addresses = ["127.0.0.1"]
+port = 8092

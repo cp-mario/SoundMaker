@@ -13,12 +13,12 @@ Funciona en escritorio y en el navegador (WASM). Licencia **MIT**.
 - **Tono**: frecuencia inicial/final, empuje de tono y vibrato.
 - **Volumen y envolvente ADSR** (attack, decay, sustain, release).
 - **Efectos**: filtro paso-bajo, distorsión suave, eco con repetición y pan estéreo.
-- **87 presets** de un clic: Moneda, Salto, Láser, Explosión, Subida de poder,
+- **100 presets** de un clic: Moneda, Salto, Láser, Explosión, Subida de poder,
   Daño, Clic, Seleccionar, Error, Victoria y muchos más.
 - **🎲 Aleatorio** y **✨ Variar** (mutación). Candados 🔒 por parámetro para
   fijar lo que no quieres que cambie.
 - **Copiar/pegar código** del sonido (`SM1;…`) para compartirlo y recuperarlo.
-- **Exportar a WAV** (44.1 kHz, 16 bits, estéreo).
+- **Exportar a WAV** (WAV 16/8 bits o FLAC, 44.1 kHz, estéreo).
 - Vista previa de la forma de onda con la envolvente, en vivo.
 
 ## Uso

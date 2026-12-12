@@ -25,6 +25,7 @@ egui = "0.32"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 cpal = "0.15"
+rfd = "0.15"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = "0.2"
@@ -32,6 +33,7 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = [
     "AudioContext", "BaseAudioContext", "AudioContextState", "GainNode", "AudioParam", "AudioBuffer", "AudioBufferSourceNode", "AudioNode", "AudioDestinationNode",
     "Window", "Document", "Url", "HtmlAnchorElement", "Element", "Node", "console",
+    "HtmlInputElement", "FileList", "File", "Blob", "Event", "EventTarget",
 ] }
 js-sys = "0.3"
 

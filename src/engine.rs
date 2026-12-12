@@ -94,7 +94,7 @@ pub fn render(s: &SoundSettings) -> Vec<f32> {
         }
 
         let duty = s.duty + (s.duty_end - s.duty) * prog;
-        let raw = wave_sample(s.wave, phase, duty);
+        let raw = wave_sample(s.wave, phase, duty, freq, sr);
 
         // Ruido con paso-bajo simple.
         let white = rng.f32() * 2.0 - 1.0;
@@ -102,7 +102,14 @@ pub fn render(s: &SoundSettings) -> Vec<f32> {
         noise_state += nc * (white - noise_state);
         let noise = noise_state;
 
-        let mut sample = raw * (1.0 - s.noise_level) + noise * s.noise_level * 1.4;
+        // Onda Noise: el ruido manda aunque "Noise mix" esté a cero (antes
+        // sonaba en silencio). En el resto de ondas manda Noise mix.
+        let noise_gain = if matches!(s.wave, WaveType::Noise) {
+            1.0
+        } else {
+            s.noise_level
+        };
+        let mut sample = raw * (1.0 - noise_gain) + noise * noise_gain * 1.4;
         // Sub-oscilador una octava abajo (sin fase en onda Noise pura).
         if s.sub_mix > 0.001 {
             sub_phase += (freq * 0.5) / sr;
@@ -198,13 +205,16 @@ pub fn render(s: &SoundSettings) -> Vec<f32> {
     out
 }
 
-fn wave_sample(wave: WaveType, phase: f32, duty: f32) -> f32 {
+fn wave_sample(wave: WaveType, phase: f32, duty: f32, freq: f32, sr: f32) -> f32 {
     match wave {
         WaveType::Sine => (2.0 * std::f32::consts::PI * phase).sin(),
         WaveType::Square => {
-            if phase < duty { 1.0 } else { -1.0 }
+            // polyBLEP: suaviza la discontinuidad y quita el aliasing áspero.
+            let naive = if phase < duty { 1.0 } else { -1.0 };
+            let wrap = (|p: f32| p - p.floor())(phase - duty);
+            naive + poly_blep(phase, freq, sr) - poly_blep(wrap, freq, sr)
         }
-        WaveType::Saw => phase * 2.0 - 1.0,
+        WaveType::Saw => (phase * 2.0 - 1.0) - poly_blep(phase, freq, sr),
         WaveType::Triangle => {
             if phase < 0.5 {
                 phase * 4.0 - 1.0
@@ -213,6 +223,21 @@ fn wave_sample(wave: WaveType, phase: f32, duty: f32) -> f32 {
             }
         }
         WaveType::Noise => 0.0, // el ruido va aparte
+    }
+}
+
+/// Corrección de discontinuidad (polyBLEP) para square/saw. Sin esto, los
+/// armónicos por encima de Nyquist se pliegan y suenan ásperos.
+fn poly_blep(phase: f32, freq: f32, sr: f32) -> f32 {
+    let dt = (freq / sr).max(1e-6);
+    if phase < dt {
+        let t = phase / dt;
+        t + t - t * t - 1.0
+    } else if phase > 1.0 - dt {
+        let t = (phase - 1.0) / dt;
+        t * t + t + t + 1.0
+    } else {
+        0.0
     }
 }
 

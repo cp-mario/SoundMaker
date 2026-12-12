@@ -562,6 +562,9 @@ impl Preset {
     }
 }
 
+pub const TEMP_NAME: &str = "__temporary_preset__";
+pub const TEMP_LABEL: &str = "Temporary preset";
+
 fn base() -> SoundSettings {
     SoundSettings::default()
 }
@@ -687,10 +690,6 @@ pub fn presets() -> Vec<Preset> {
         SoundSettings { wave: WaveType::Saw, freq_start: 350.0, freq_end: 120.0, duration: 0.18, volume: 0.75, attack: 0.003, decay: 0.08, sustain: 0.0, release: 0.08, filter_cutoff: 3200.0, distortion: 0.35, pitch_env_amount: -0.3, pitch_env_time: 0.04, ..base() });
     add("alarm2", "Soft alarm",
         SoundSettings { wave: WaveType::Sine, freq_start: 880.0, freq_end: 1100.0, duration: 0.6, volume: 0.5, attack: 0.02, decay: 0.25, sustain: 0.5, release: 0.25, vibrato_freq: 4.0, vibrato_depth: 0.1, echo_time: 0.14, echo_feedback: 0.2, ..base() });
-    add("confirm", "Confirm",
-        SoundSettings { wave: WaveType::Triangle, freq_start: 784.0, freq_end: 1175.0, duration: 0.22, volume: 0.55, attack: 0.003, decay: 0.08, sustain: 0.3, release: 0.12, ..base() });
-    add("cancel", "Cancel",
-        SoundSettings { wave: WaveType::Triangle, freq_start: 1175.0, freq_end: 784.0, duration: 0.22, volume: 0.55, attack: 0.003, decay: 0.08, sustain: 0.3, release: 0.12, ..base() });
     add("achievement", "Achievement",
         SoundSettings { wave: WaveType::Square, freq_start: 659.0, freq_end: 1318.0, duration: 0.85, volume: 0.6, attack: 0.01, decay: 0.25, sustain: 0.55, release: 0.35, duty: 0.42, duty_end: 0.42, echo_time: 0.16, echo_feedback: 0.22, ..base() });
     add("die", "Die",
@@ -753,6 +752,37 @@ pub fn presets() -> Vec<Preset> {
     add("laser_charge", "Laser charge",
         SoundSettings { wave: WaveType::Saw, freq_start: 150.0, freq_end: 2400.0, duration: 0.9, volume: 0.55, attack: 0.03, decay: 0.35, sustain: 0.55, release: 0.25, slide_curve: 0.6, filter_sweep: 0.7, filter_cutoff: 800.0, vibrato_freq: 8.0, vibrato_depth: 0.05, tremolo_depth: 0.3, tremolo_freq: 12.0, ..base() });
 
+    add("confirm", "Confirm",
+        SoundSettings { wave: WaveType::Triangle, freq_start: 784.0, freq_end: 1175.0, duration: 0.22, volume: 0.55, attack: 0.003, decay: 0.08, sustain: 0.3, release: 0.12, ..base() });
+    add("cancel", "Cancel",
+        SoundSettings { wave: WaveType::Triangle, freq_start: 1175.0, freq_end: 784.0, duration: 0.22, volume: 0.55, attack: 0.003, decay: 0.08, sustain: 0.3, release: 0.12, ..base() });
+    add("geyser", "Geyser",
+        SoundSettings { wave: WaveType::Noise, freq_start: 400.0, freq_end: 600.0, duration: 1.5, volume: 0.75, attack: 0.1, decay: 0.6, sustain: 0.7, release: 0.6, noise_level: 0.95, noise_cutoff: 5000.0, filter_cutoff: 7000.0, ..base() });
+    add("laser_charge2", "Laser charge alt",
+        SoundSettings { wave: WaveType::Sine, freq_start: 300.0, freq_end: 3500.0, duration: 0.8, volume: 0.5, attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.3, vibrato_freq: 11.0, vibrato_depth: 0.12, filter_sweep: 0.6, filter_cutoff: 900.0, ..base() });
+    add("thunk", "Thunk",
+        SoundSettings { wave: WaveType::Sine, freq_start: 180.0, freq_end: 60.0, duration: 0.2, volume: 0.85, attack: 0.001, decay: 0.08, sustain: 0.0, release: 0.1, pitch_env_amount: -0.45, pitch_env_time: 0.05, sub_mix: 0.5, ..base() });
+    add("click2", "Blip",
+        SoundSettings { wave: WaveType::Square, freq_start: 1400.0, freq_end: 1100.0, duration: 0.09, volume: 0.5, attack: 0.001, decay: 0.03, sustain: 0.0, release: 0.05, duty: 0.3, duty_end: 0.3, ..base() });
+    add("zap", "Zap",
+        SoundSettings { wave: WaveType::Saw, freq_start: 2800.0, freq_end: 200.0, duration: 0.15, volume: 0.7, attack: 0.001, decay: 0.05, sustain: 0.0, release: 0.09, pitch_env_amount: -0.6, pitch_env_time: 0.03, noise_level: 0.35, noise_cutoff: 8000.0, bitcrush: 0.3, ..base() });
+    add("fanfare", "Fanfare",
+        SoundSettings { wave: WaveType::Square, freq_start: 659.0, freq_end: 1319.0, duration: 1.1, volume: 0.6, attack: 0.01, decay: 0.3, sustain: 0.6, release: 0.45, duty: 0.3, duty_end: 0.3, pitch_jump_amount: 0.42, pitch_jump_interval: 0.22, echo_time: 0.15, echo_feedback: 0.2, ..base() });
+    add("drill", "Drill",
+        SoundSettings { wave: WaveType::Saw, freq_start: 120.0, freq_end: 140.0, duration: 1.0, volume: 0.65, attack: 0.01, decay: 0.2, sustain: 0.6, release: 0.3, vibrato_freq: 24.0, vibrato_depth: 0.3, noise_level: 0.4, noise_cutoff: 1200.0, filter_cutoff: 3500.0, distortion: 0.25, ..base() });
+    add("splash_small", "Small splash",
+        SoundSettings { wave: WaveType::Noise, freq_start: 700.0, freq_end: 350.0, duration: 0.3, volume: 0.6, attack: 0.002, decay: 0.12, sustain: 0.15, release: 0.15, noise_level: 0.85, noise_cutoff: 2200.0, filter_cutoff: 3200.0, ..base() });
+    add("wind", "Wind",
+        SoundSettings { wave: WaveType::Noise, freq_start: 500.0, freq_end: 500.0, duration: 1.6, volume: 0.6, attack: 0.3, decay: 0.6, sustain: 0.6, release: 0.6, noise_level: 0.9, noise_cutoff: 900.0, filter_cutoff: 1600.0, filter_sweep: 0.4, ..base() });
+    add("growl", "Growl",
+        SoundSettings { wave: WaveType::Saw, freq_start: 100.0, freq_end: 70.0, duration: 0.8, volume: 0.8, attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.3, vibrato_freq: 20.0, vibrato_depth: 0.35, filter_cutoff: 800.0, distortion: 0.4, sub_mix: 0.3, ..base() });
+    add("chime", "Chime",
+        SoundSettings { wave: WaveType::Sine, freq_start: 2093.0, freq_end: 2637.0, duration: 0.7, volume: 0.45, attack: 0.002, decay: 0.25, sustain: 0.1, release: 0.4, reverb_mix: 0.35, reverb_decay: 0.6, ..base() });
+    add("buzzer", "Buzzer",
+        SoundSettings { wave: WaveType::Square, freq_start: 140.0, freq_end: 140.0, duration: 0.5, volume: 0.7, attack: 0.001, decay: 0.05, sustain: 0.8, release: 0.1, duty: 0.2, duty_end: 0.2, distortion: 0.2, bitcrush: 0.2, ..base() });
+    add("laser_down", "Laser down",
+        SoundSettings { wave: WaveType::Square, freq_start: 2000.0, freq_end: 300.0, duration: 0.3, volume: 0.6, attack: 0.001, decay: 0.1, sustain: 0.1, release: 0.18, duty: 0.25, duty_end: 0.25, pitch_env_amount: -0.5, pitch_env_time: 0.08, ..base() });
+
     v
 }
 
@@ -775,7 +805,7 @@ pub fn lock_btn(ui: &mut Ui, locked: &mut bool, tooltip: &str) -> Response {
         egui::Button::new(egui::RichText::new(icon).size(14.0).color(tint))
             .fill(fill)
             .stroke(Stroke::new(1.0_f32, edge))
-            .min_size(egui::vec2(26.0, 22.0))
+            .min_size(egui::vec2(32.0, 28.0))
             .corner_radius(CornerRadius::same(4)),
     );
     if r.clicked() {
@@ -797,8 +827,10 @@ pub fn slider_lock(
     locked: &mut bool,
     tooltip: &str,
     fmt: impl Fn(f32) -> String + 'static,
-) {
+) -> (bool, bool) {
     let after = fmt(*value);
+    let mut touched = false;
+    let mut released = false;
     ui.horizontal(|ui| {
         lock_btn(ui, locked, tooltip);
         ui.add_sized([150.0, 20.0], egui::Label::new(label).truncate())
@@ -807,14 +839,24 @@ pub fn slider_lock(
         ui.spacing_mut().slider_width = slider_w;
         // Rangos muy amplios (frecuencias, tiempos, cortes) van en escala
         // logarítmica: los valores cortos dejan de amontonarse a la izquierda.
-        let wide = *range.end() / range.start().max(1e-6) >= 80.0;
-        ui.add(Slider::new(value, range).logarithmic(wide).show_value(false));
+        let wide = *range.start() > 0.0
+            && *range.end() / *range.start() >= 80.0;
+        let r = ui.add(Slider::new(value, range).logarithmic(wide).show_value(false));
+        if r.dragged() || r.changed() {
+            touched = true;
+        }
+        if r.drag_stopped() {
+            released = true;
+            touched = true;
+        }
         ui.add_sized([68.0, 20.0], egui::Label::new(after).halign(egui::Align::Max))
             .on_hover_text(tooltip);
     });
+    (touched, released)
 }
 
-pub fn wave_combo(ui: &mut Ui, wave: &mut WaveType, locked: &mut bool) {
+pub fn wave_combo(ui: &mut Ui, wave: &mut WaveType, locked: &mut bool) -> bool {
+    let mut changed = false;
     ui.horizontal(|ui| {
         lock_btn(ui, locked, "Lock the wave so Random does not change it.");
         ui.label("Wave:");
@@ -822,8 +864,11 @@ pub fn wave_combo(ui: &mut Ui, wave: &mut WaveType, locked: &mut bool) {
             .selected_text(wave.label())
             .show_ui(ui, |ui| {
                 for w in WaveType::all() {
-                    ui.selectable_value(wave, *w, w.label());
+                    if ui.selectable_value(wave, *w, w.label()).clicked() {
+                        changed = true;
+                    }
                 }
             });
     });
+    changed
 }
